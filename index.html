@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>聴力検査の練習アプリ</title>
+<style>
+  :root{--fg:#0f172a;--bg:#fff;--acc:#2563eb;--card:#f8fafc;--muted:#64748b;--border:#e5e7eb}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans JP",sans-serif;color:var(--fg);background:var(--bg);line-height:1.6}
+  header{padding:16px 20px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:10}
+  h1{font-size:1.25rem;margin:0}
+  main{max-width:960px;margin:0 auto;padding:20px;display:grid;gap:16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
+  .row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin:10px 0}
+  .label{font-weight:600}
+  .value{font-variant-numeric:tabular-nums;color:var(--muted)}
+  .slider{appearance:none;width:100%;height:10px;border-radius:999px;background:#e2e8f0;outline:none}
+  .slider::-webkit-slider-thumb{appearance:none;width:26px;height:26px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:pointer}
+  .slider::-moz-range-thumb{width:26px;height:26px;border:none;border-radius:50%;background:var(--acc);box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:pointer}
+  .btns{display:flex;flex-wrap:wrap;gap:8px}
+  button{appearance:none;border:none;border-radius:999px;padding:12px 18px;font-weight:700;font-size:1rem;cursor:pointer;background:var(--acc);color:#fff;box-shadow:0 6px 14px rgba(37,99,235,.2)}
+  button.ghost{background:#fff;color:var(--fg);border:1px solid var(--border);box-shadow:none}
+  button.tiny{padding:8px 12px;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .help{font-size:.95rem;color:var(--muted)}
+  .warning{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:10px;border-radius:10px}
+  .footer{font-size:.9rem;color:var(--muted);text-align:center;margin-top:10px}
+  .viz-wrap{display:grid;gap:8px}
+  .viz-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  select{font-size:1rem;padding:8px 12px;border-radius:12px;border:1px solid var(--border);background:#fff}
+  canvas{width:100%;height:220px;background:#fff;border:1px solid var(--border);border-radius:12px}
+</style>
+</head>
+<body>
+<header><h1>聴力検査の練習アプリ</h1></header>
+
+<main>
+  <section class="card">
+    <h2 style="margin-top:0">使い方</h2>
+    <ol style="margin:0 0 8px 1.2rem">
+      <li>レバーで <strong>周波数</strong> と <strong>音量（dBFS）</strong> を選ぶ。</li>
+      <li><strong>L/R/両耳</strong> を切り替える。</li>
+      <li><strong>▶️ 再生</strong>で鳴らし、止めるときは<strong>⏹️ 停止</strong>。</li>
+    </ol>
+    <p class="help">※ 練習用。医療的診断には使用不可。ヘッドホン推奨・音量注意。</p>
+    <div class="warning">安全のため最大音量は -6 dBFS に制限。再生/停止は短いフェードで耳への負担を軽減。</div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">コントロール</h2>
+
+    <div class="grid">
+      <div>
+        <div class="row"><div class="label">周波数（Hz）</div><div class="value" id="freqLabel">1000 Hz</div></div>
+        <input id="freq" class="slider" type="range" min="125" max="8000" step="1" value="1000" />
+        <div class="btns" style="margin-top:8px">
+          <button class="ghost tiny" data-f="125">125</button>
+          <button class="ghost tiny" data-f="250">250</button>
+          <button class="ghost tiny" data-f="500">500</button>
+          <button class="ghost tiny" data-f="1000">1k</button>
+          <button class="ghost tiny" data-f="2000">2k</button>
+          <button class="ghost tiny" data-f="4000">4k</button>
+          <button class="ghost tiny" data-f="8000">8k</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="row"><div class="label">音量（dBFS）</div><div class="value" id="gainLabel">-30 dBFS</div></div>
+        <input id="gain" class="slider" type="range" min="-60" max="-6" step="1" value="-30" />
+        <p class="help" style="margin:.4rem 0 0">小さい音から始めて、少しずつ上げましょう。</p>
+      </div>
+
+      <div>
+        <div class="row"><div class="label">チャンネル</div><div class="value" id="chanLabel">両耳</div></div>
+        <div class="btns" role="group" aria-label="チャンネル選択">
+          <button class="ghost tiny" data-chan="both" aria-pressed="true">両耳</button>
+          <button class="ghost tiny" data-chan="L">左耳</button>
+          <button class="ghost tiny" data-chan="R">右耳</button>
+        </div>
+
+        <div class="row" style="margin-top:14px"><div class="label">波形</div><div class="value" id="waveLabel">正弦波</div></div>
+        <div class="btns" role="group" aria-label="波形選択">
+          <button class="ghost tiny" data-wave="sine" aria-pressed="true">正弦波</button>
+          <button class="ghost tiny" data-wave="square">矩形波</button>
+          <button class="ghost tiny" data-wave="sawtooth">のこぎり</button>
+          <button class="ghost tiny" data-wave="triangle">三角</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="btns" style="margin-top:14px">
+      <!-- ▶️ は停止中は白（ghost）、再生中は青 -->
+      <button id="playBtn" class="ghost" aria-label="再生" aria-pressed="false">▶️ 再生</button>
+      <button id="stopBtn" class="ghost" aria-label="停止">⏹️ 停止</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">可視化</h2>
+    <div class="viz-wrap">
+      <div class="viz-toolbar">
+        <label for="vizMode" class="label">表示</label>
+        <select id="vizMode" aria-label="可視化モード">
+          <option value="wave" selected>波形（時間領域）</option>
+          <option value="fft">スペクトル（周波数）</option>
+        </select>
+      </div>
+      <canvas id="scope" aria-label="オーディオ可視化キャンバス"></canvas>
+      <p class="help" id="vizInfo">再生中に波形が動きます。停止で描画も止まります。</p>
+    </div>
+  </section>
+
+  <section class="footer">© 特別支援教材開発研究所</section>
+</main>
+
+<script>
+(() => {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  let osc = null, gain = null, panner = null, analyser = null, compressor = null;
+
+  const state = { freq:1000, dB:-30, wave:'sine', channel:'both', playing:false, viz:'wave' };
+
+  const $ = (id)=>document.getElementById(id);
+  const freqSlider=$('freq'), gainSlider=$('gain');
+  const freqLabel=$('freqLabel'), gainLabel=$('gainLabel');
+  const waveLabel=$('waveLabel'), chanLabel=$('chanLabel');
+  const playBtn=$('playBtn'), stopBtn=$('stopBtn');
+  const scope=$('scope'), vizMode=$('vizMode'), vizInfo=$('vizInfo');
+
+  const dBtoLinear = (dB)=>Math.pow(10, dB/20);
+  const now = ()=>ctx.currentTime;
+  const ramp = (param, value, t=0.02)=>{
+    const t0 = now();
+    param.cancelScheduledValues?.(t0);
+    param.setTargetAtTime?.(value, t0, t);
+  };
+
+  // HiDPIキャンバス調整
+  const fitCanvas = ()=>{
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    const rect = scope.getBoundingClientRect();
+    scope.width = Math.floor(rect.width * dpr);
+    scope.height = Math.floor(rect.height * dpr);
+    const g = scope.getContext('2d');
+    g.setTransform(dpr,0,0,dpr,0,0); // 論理座標 = CSSピクセル
+    drawIdle(); // 停止中表示を更新
+  };
+  window.addEventListener('resize', fitCanvas);
+
+  const ensureGraph = () => {
+    if (osc) return;
+    osc = ctx.createOscillator();
+    gain = ctx.createGain();
+    panner = (ctx.createStereoPanner) ? ctx.createStereoPanner() : null;
+    analyser = ctx.createAnalyser();
+    compressor = ctx.createDynamicsCompressor();
+
+    // 安全設定
+    compressor.threshold.setValueAtTime(-6, now());
+    compressor.knee.setValueAtTime(24, now());
+    compressor.ratio.setValueAtTime(12, now());
+    compressor.attack.setValueAtTime(0.003, now());
+    compressor.release.setValueAtTime(0.25, now());
+
+    // 可視化設定
+    analyser.fftSize = 2048; // 1024 サンプル分解析
+    analyser.smoothingTimeConstant = 0.8;
+
+    osc.type = state.wave;
+    osc.frequency.setValueAtTime(state.freq, now());
+    gain.gain.setValueAtTime(0.0, now());
+
+    // 接続（osc → gain → panner? → analyser → compressor → destination）
+    osc.connect(gain);
+    if (panner) {
+      gain.connect(panner);
+      panner.connect(analyser);
+    } else {
+      gain.connect(analyser);
+    }
+    analyser.connect(compressor);
+    compressor.connect(ctx.destination);
+
+    osc.start();
+  };
+
+  const applyChannel = () => {
+    if (!panner) return;
+    let pan = 0;
+    if (state.channel === 'L') pan = -1;
+    else if (state.channel === 'R') pan = 1;
+    panner.pan.setValueAtTime(pan, now());
+  };
+
+  const refreshLabels = () => {
+    freqLabel.textContent = `${Math.round(state.freq)} Hz`;
+    gainLabel.textContent = `${Math.round(state.dB)} dBFS`;
+    waveLabel.textContent = state.wave==='sine'?'正弦波':state.wave==='square'?'矩形波':state.wave==='sawtooth'?'のこぎり':'三角';
+    chanLabel.textContent = state.channel==='L'?'左耳':state.channel==='R'?'右耳':'両耳';
+  };
+
+  const setPlayButtonBlue = () => {
+    playBtn.classList.remove('ghost');
+    playBtn.setAttribute('aria-pressed','true');
+  };
+  const setPlayButtonWhite = () => {
+    playBtn.classList.add('ghost');
+    playBtn.setAttribute('aria-pressed','false');
+  };
+
+  const start = async () => {
+    if (state.playing) return;
+    await ctx.resume();
+    ensureGraph();
+    osc.type = state.wave;
+    ramp(osc.frequency, state.freq, 0.02);
+    const linear = Math.min(dBtoLinear(state.dB), dBtoLinear(-6));
+    ramp(gain.gain, linear, 0.03);
+    applyChannel();
+    state.playing = true;
+    setPlayButtonBlue();
+    refreshLabels();
+    runViz(); // 可視化開始
+  };
+
+  const stop = () => {
+    if (!gain) return;
+    ramp(gain.gain, 0.0, 0.03);
+    state.playing = false;
+    setPlayButtonWhite();
+    refreshLabels();
+    // 可視化停止（次フレームで止まる）。停止画面を描く
+    drawIdle();
+  };
+
+  // ==== 可視化 ====
+  let rafId = null;
+  const clearRaf = ()=>{ if (rafId) { cancelAnimationFrame(rafId); rafId = null; } };
+
+  const drawGrid = (g, w, h) => {
+    g.save();
+    g.strokeStyle = '#e5e7eb';
+    g.lineWidth = 1;
+    g.beginPath();
+    // 水平基準線（中央）
+    g.moveTo(8, h/2); g.lineTo(w-8, h/2);
+    // 外枠
+    g.rect(8,8,w-16,h-16);
+    g.stroke();
+    g.restore();
+  };
+
+  const drawIdle = ()=>{
+    const g = scope.getContext('2d');
+    const rect = scope.getBoundingClientRect();
+    const w = rect.width, h = rect.height;
+    g.clearRect(0,0,w,h);
+    drawGrid(g,w,h);
+    g.fillStyle = '#94a3b8';
+    g.font = '14px system-ui, -apple-system, "Segoe UI", "Noto Sans JP", sans-serif';
+    g.textAlign = 'center';
+    g.fillText('停止中', w/2, h/2 - 8);
+  };
+
+  const drawWave = ()=>{
+    const g = scope.getContext('2d');
+    const rect = scope.getBoundingClientRect();
+    const w = rect.width, h = rect.height;
+
+    const buffer = new Uint8Array(analyser.frequencyBinCount*2); // 2048/2=1024 → 1024*2 でもOK
+    analyser.getByteTimeDomainData(buffer);
+
+    g.clearRect(0,0,w,h);
+    drawGrid(g,w,h);
+
+    g.lineWidth = 2;
+    g.strokeStyle = '#2563eb';
+    g.beginPath();
+    const xStep = (w-16) / (buffer.length - 1);
+    for (let i=0;i<buffer.length;i++){
+      const x = 8 + i*xStep;
+      const y = 8 + (buffer[i]/255) * (h-16);
+      if (i===0) g.moveTo(x,y); else g.lineTo(x,y);
+    }
+    g.stroke();
+  };
+
+  const drawFFT = ()=>{
+    const g = scope.getContext('2d');
+    const rect = scope.getBoundingClientRect();
+    const w = rect.width, h = rect.height;
+
+    const buffer = new Uint8Array(analyser.frequencyBinCount); // 1024
+    analyser.getByteFrequencyData(buffer);
+
+    g.clearRect(0,0,w,h);
+    drawGrid(g,w,h);
+
+    const barW = Math.max(1, (w-16)/buffer.length);
+    for(let i=0;i<buffer.length;i++){
+      const mag = buffer[i]/255; // 0..1
+      const barH = mag*(h-16);
+      const x = 8 + i*barW;
+      const y = h-8 - barH;
+      // 柔らかい青
+      g.fillStyle = '#93c5fd';
+      g.fillRect(x, y, barW*0.9, barH);
+    }
+    // 軸ラベル（簡易）
+    g.fillStyle = '#94a3b8';
+    g.font = '12px system-ui, -apple-system, "Segoe UI", "Noto Sans JP", sans-serif';
+    g.textAlign = 'left';
+    g.fillText('低周波数', 12, h-12);
+    g.textAlign = 'right';
+    g.fillText('高周波数', w-12, h-12);
+  };
+
+  const tick = ()=>{
+    if (!state.playing){ clearRaf(); return; }
+    if (state.viz === 'wave') drawWave();
+    else drawFFT();
+    rafId = requestAnimationFrame(tick);
+  };
+
+  const runViz = ()=>{
+    clearRaf();
+    // 再生中のみアニメーション
+    if (state.playing) rafId = requestAnimationFrame(tick);
+  };
+
+  // ==== UIリスナー ====
+  freqSlider.addEventListener('input',(e)=>{
+    state.freq = Number(e.target.value);
+    refreshLabels();
+    if (osc && state.playing) ramp(osc.frequency, state.freq, 0.015);
+  });
+
+  gainSlider.addEventListener('input',(e)=>{
+    state.dB = Number(e.target.value);
+    refreshLabels();
+    if (gain && state.playing){
+      const linear = Math.min(dBtoLinear(state.dB), dBtoLinear(-6));
+      ramp(gain.gain, linear, 0.02);
+    }
+  });
+
+  document.querySelectorAll('button[data-f]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const f = Number(btn.getAttribute('data-f'));
+      state.freq = f; freqSlider.value = String(f);
+      refreshLabels();
+      if (osc && state.playing) ramp(osc.frequency, state.freq, 0.015);
+    });
+  });
+
+  document.querySelectorAll('button[data-wave]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('button[data-wave]').forEach(b=>b.setAttribute('aria-pressed','false'));
+      btn.setAttribute('aria-pressed','true');
+      state.wave = btn.getAttribute('data-wave');
+      refreshLabels();
+      if (osc) osc.type = state.wave;
+    });
+  });
+
+  document.querySelectorAll('button[data-chan]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('button[data-chan]').forEach(b=>b.setAttribute('aria-pressed','false'));
+      btn.setAttribute('aria-pressed','true');
+      state.channel = btn.getAttribute('data-chan');
+      refreshLabels();
+      applyChannel();
+    });
+  });
+
+  vizMode.addEventListener('change', ()=>{
+    state.viz = vizMode.value;
+    if (state.playing) runViz(); else drawIdle();
+    vizInfo.textContent = state.viz === 'wave' ? '再生中に波形が動きます。停止で描画も止まります。' : '再生中にスペクトルが動きます。停止で描画も止まります。';
+  });
+
+  // ▶️ は開始のみ、⏹️ は停止のみ
+  playBtn.addEventListener('click', start);
+  stopBtn.addEventListener('click', stop);
+
+  // iOS 初回解放
+  ['touchstart','pointerdown'].forEach(ev=>{
+    window.addEventListener(ev,()=>{ if (ctx.state==='suspended') ctx.resume(); }, {once:true});
+  });
+
+  // 画面非表示で自動停止
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop(); });
+
+  // 初期セットアップ
+  fitCanvas();
+  setPlayButtonWhite();
+  refreshLabels();
+  drawIdle();
+})();
+</script>
+</body>
+</html>
